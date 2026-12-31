@@ -10,6 +10,7 @@
 #include "../features/skin_changer/skin_changer.hpp"
 #include "../features/glove_changer/glove_changer.hpp"
 #include "../features/agent_changer/agent_changer.hpp"
+#include "../features/shared/shared.hpp"
 #include "../features/visuals/visuals.h"
 #include "../sdk/config_system/config_system.hpp"
 #include "../valve/classes/c_cs_player_pawn.hpp"
@@ -284,6 +285,43 @@ void draw_skins_combo(const char* combo_label, ImGuiTextFilter& filter, const ch
 }
 
 static void draw_skins_tab() {
+	auto players = g_changer->players_snapshot();
+	const std::string selected_key = g_changer->selected_key_snapshot();
+	std::string preview = "Select player...";
+	for (const auto& p : players) {
+		if (p.m_key == selected_key) {
+			preview = p.m_name;
+			if (p.m_steam_id == 0)
+				preview += " (bot)";
+			break;
+		}
+	}
+	if (!selected_key.empty() && preview == "Select player...")
+		preview = selected_key;
+
+	ImGui::Text("Player");
+	ImGui::SetNextItemWidth(-1);
+	if (ImGui::BeginCombo("##player_select", preview.c_str())) {
+		if (ImGui::Selectable("None", selected_key.empty()))
+			g_changer->request_player(std::string());
+		for (const auto& p : players) {
+			std::string label = p.m_name;
+			if (p.m_steam_id == 0)
+				label += " (bot)";
+			label += p.m_alive ? " - alive" : " - dead";
+			ImGui::PushID(p.m_key.c_str());
+			if (ImGui::Selectable(label.c_str(), p.m_key == selected_key))
+				g_changer->request_player(p.m_key);
+			ImGui::PopID();
+		}
+		ImGui::EndCombo();
+	}
+	if (selected_key.empty())
+		ImGui::TextDisabled("Choose a player to edit their skins.");
+	else
+		ImGui::TextDisabled("Skins below apply only to the selected player.");
+	ImGui::Spacing();
+
 	ImGui::Text("Knife Changer");
 	ImGui::Separator();
 	ImGui::Checkbox("Enabled##knife", &g_cfg->knife_changer.m_enabled);
@@ -644,6 +682,7 @@ static void draw_visauls_tab()
 	ImGui::Checkbox("Remove Smoke", &g_cfg->visuals.m_enable_smoke);
 	ImGui::Checkbox("Remove Flash", &g_cfg->visuals.m_enable_draw_flashbang);
 	ImGui::Checkbox("Remove Legs", &g_cfg->visuals.m_enable_draw_legs);
+	ImGui::Checkbox("Old Viewmodel Animations", &g_cfg->old_animations.m_enabled);
 
 	ImGui::Text("World");
 	ImGui::Separator();

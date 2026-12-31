@@ -75,7 +75,13 @@ public:
 	{
 		
 		int m_menu_key = 0x2D;
+		std::string m_selected_player;
 	} misc;
+
+	struct old_animations_t
+	{
+		bool m_enabled = false;
+	} old_animations;
 
 	struct visuals_t
 	{
