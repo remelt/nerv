@@ -88,6 +88,7 @@
     <ClInclude Include="features\shared\econ_item_attribute_manager.hpp" />
     <ClInclude Include="features\shared\item_schema.hpp" />
     <ClInclude Include="features\glove_changer\glove_changer.hpp" />
+    <ClInclude Include="features\old_animations\old_animations.hpp" />
     <ClInclude Include="features\shared\shared.hpp" />
     <ClInclude Include="features\shared\data.hpp" />
     <ClInclude Include="features\skin_changer\skin_changer.hpp" />
@@ -149,6 +150,7 @@
     <ClCompile Include="entry.cpp" />
     <ClCompile Include="features\agent_changer\agent_changer.cpp" />
     <ClCompile Include="features\glove_changer\glove_changer.cpp" />
+    <ClCompile Include="features\old_animations\old_animations.cpp" />
     <ClCompile Include="features\shared\econ_item_attribute_manager.cpp" />
     <ClCompile Include="features\shared\item_schema.cpp" />
     <ClCompile Include="features\shared\shared.cpp" />
@@ -175,9 +177,6 @@
     <ClCompile Include="valve\interfaces\vtables\i_localize.cpp" />
     <ClCompile Include="valve\modules\modules.cpp" />
     <ClCompile Include="valve\schema\schema.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <Library Include="sdk\includes\imgui\freetype\freetype.lib" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

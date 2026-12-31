@@ -24,6 +24,9 @@ std::vector<int> c_opcodes::ida_to_bytes(const char* pattern)
 }
 
 uint8_t* c_opcodes::scan(const char* module_name, const char* pattern) {
+    if (!module_name || !pattern)
+        return nullptr;
+
     void* module_handle = WINCALL(GetModuleHandle)(module_name);
     if (module_handle == nullptr)
         return nullptr;
@@ -37,6 +40,11 @@ uint8_t* c_opcodes::scan(const char* module_name, const char* pattern) {
 
     auto pattern_size = pattern_bytes.size();
     auto pattern_data = pattern_bytes.data();
+
+    if (pattern_size == 0 || size_of_image <= pattern_size) {
+        LOG_ERROR("invalid pattern: %s", pattern);
+        return nullptr;
+    }
 
     for (unsigned int i = 0; i < size_of_image - pattern_size; i++) {
         bool found = true;
@@ -60,7 +68,11 @@ uint8_t* c_opcodes::scan(const char* module_name, const char* pattern) {
 
 uint8_t* c_opcodes::scan(const char* module_name, const char* pattern, int offset)
 {
-    return scan(module_name, pattern) + offset;
+    uint8_t* address = scan(module_name, pattern);
+    if (address == nullptr)
+        return nullptr;
+
+    return address + offset;
 }
 
 uint8_t* c_opcodes::scan_absolute(const char* module_name, const char* pattern) {
@@ -133,6 +145,9 @@ unsigned __int64 c_opcodes::export_fn(unsigned __int64 base, const char* procedu
 }
 
 uint8_t* c_opcodes::get_absolute_address(unsigned char* address, int pre_offset, int post_offset) {
+    if (address == nullptr)
+        return nullptr;
+
     address += pre_offset;
     address += *reinterpret_cast<std::int32_t*>(address) + 0x4;
     address += post_offset;

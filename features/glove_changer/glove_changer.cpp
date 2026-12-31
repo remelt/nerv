@@ -37,7 +37,7 @@ void c_glove_changer::run(c_cs_player_pawn* observer_target, engine_data current
 
 		glove_item->m_definition_index() = 0;
 		glove_item->m_initialized() = false;
-		reinterpret_cast<c_cs_player_pawn*>(g_ctx->m_local_pawn)->m_need_to_reapply_gloves() = true;
+		observer_target->m_need_to_reapply_gloves() = true;
 		m_clear_frames--;
 
 		backup_engine_data = current;

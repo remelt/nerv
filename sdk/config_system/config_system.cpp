@@ -76,6 +76,8 @@ void c_config_system::setup_values() {
     push_item(&g_cfg->visuals.m_change_color_light, "visuals", "change_color_light", false);
 
     push_item(&g_cfg->misc.m_menu_key, "misc", "menu_key", 0x2D);
+    push_item(&g_cfg->misc.m_selected_player, "misc", "selected_player", std::string());
+    push_item(&g_cfg->old_animations.m_enabled, "old_animations", "enabled", false);
 
     refresh();
 }

@@ -1,4 +1,4 @@
-﻿//#define _CRT_SECURE_NO_WARNINGS
+//#define _CRT_SECURE_NO_WARNINGS
 #include "main.hpp"
 #include <cstdio>
 #include <windows.h>
@@ -8,6 +8,7 @@
 #include "features/skin_changer/skin_changer.hpp"
 #include "features/glove_changer/glove_changer.hpp"
 #include "features/visuals/visuals.h"
+#include "features/old_animations/old_animations.hpp"
 
 #include "sdk/config_system/config_system.hpp"
 #include <thread>
@@ -34,6 +35,9 @@ uintptr_t __stdcall start_address(const HMODULE h_module)
 
         LOG_INFO("Initializing interfaces...");
         g_interfaces->initialize();
+
+        LOG_INFO("Initializing old animations...");
+        g_old_animations->init();
 
         LOG_INFO("Initializing directx...");
         g_directx->initialize();

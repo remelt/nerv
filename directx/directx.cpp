@@ -16,9 +16,12 @@ extern bool g_waiting_for_key;
 IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 static LRESULT CALLBACK wnd_proc_hook(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-	
+	const WNDPROC original = g_directx->get_wnd_proc_original();
+	if (!original)
+		return DefWindowProcA(hwnd, msg, wparam, lparam);
+
 	if (!g_directx->get_imgui_init_status())
-		return true;
+		return CallWindowProcA(original, hwnd, msg, wparam, lparam);
 
 	if (g_waiting_for_key && msg == WM_KEYDOWN)
 	{
@@ -53,9 +56,8 @@ static LRESULT CALLBACK wnd_proc_hook(HWND hwnd, UINT msg, WPARAM wparam, LPARAM
 
 		using fn = decltype(&hooks::enable_cursor::hk_enable_cursor);
 		auto original = hooks::enable_cursor::m_enable_cursor.get_original<fn>();
-		if (original) {
+		if (original && g_interfaces && g_interfaces->m_input_system) {
 			
-			const bool requested_game_cursor_state = now_open ? false : true;
 			__try {
 				original(g_interfaces->m_input_system, g_menu->m_opened ? false : enable_cursor::m_enable_cursor_input);
 			}
@@ -77,15 +79,16 @@ static LRESULT CALLBACK wnd_proc_hook(HWND hwnd, UINT msg, WPARAM wparam, LPARAM
 		}
 	}
 
-	return CallWindowProcA(g_directx->get_wnd_proc_original(), hwnd, msg, wparam, lparam);
+	return CallWindowProcA(original, hwnd, msg, wparam, lparam);
 }
 void c_directx::initialize() {
 
-	if (!g_interfaces->m_swap_chain)
+	if (!g_interfaces->m_swap_chain || !g_interfaces->m_swap_chain->pDXGISwapChain)
 		return;
 
 	// initializing device
-	g_interfaces->m_swap_chain->pDXGISwapChain->GetDevice(__uuidof(ID3D11Device), (void**)&m_device);
+	if (FAILED(g_interfaces->m_swap_chain->pDXGISwapChain->GetDevice(__uuidof(ID3D11Device), (void**)&m_device)))
+		return;
 	CHECK(xorstr_("Device Instance"), m_device);
 
 	if (!m_device)
@@ -93,6 +96,8 @@ void c_directx::initialize() {
 
 	m_device->GetImmediateContext(&m_device_context);
 	CHECK(xorstr_("Device Context"), m_device_context);
+	if (!m_device_context)
+		return;
 
 	m_present_address = vmt::get_v_method(g_interfaces->m_swap_chain->pDXGISwapChain, 8);
 	CHECK(xorstr_("Present"), m_present_address);
@@ -102,29 +107,43 @@ void c_directx::initialize() {
 
 	// initializing wndproc
 	DXGI_SWAP_CHAIN_DESC desc;
-	g_interfaces->m_swap_chain->pDXGISwapChain->GetDesc(&desc);
+	if (FAILED(g_interfaces->m_swap_chain->pDXGISwapChain->GetDesc(&desc)) || !desc.OutputWindow)
+		return;
 	m_window = desc.OutputWindow;
 
+	SetLastError(0);
 	m_wnd_proc_original = reinterpret_cast<WNDPROC>(SetWindowLongPtrA(m_window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(wnd_proc_hook)));
+	if (!m_wnd_proc_original && GetLastError() != 0) {
+		m_window = nullptr;
+		return;
+	}
 
 	// creating swap chain hook
 	IDXGIDevice* pDXGIDevice = NULL;
 	m_device->QueryInterface(IID_PPV_ARGS(&pDXGIDevice));
+	if (!pDXGIDevice)
+		return;
 
 	IDXGIAdapter* pDXGIAdapter = NULL;
 	pDXGIDevice->GetAdapter(&pDXGIAdapter);
+	if (!pDXGIAdapter) {
+		pDXGIDevice->Release();
+		return;
+	}
 
 	IDXGIFactory* pIDXGIFactory = NULL;
 	pDXGIAdapter->GetParent(IID_PPV_ARGS(&pIDXGIFactory));
-
-	m_create_swap_chain_address = vmt::get_v_method(pIDXGIFactory, 10);
+	if (pIDXGIFactory)
+		m_create_swap_chain_address = vmt::get_v_method(pIDXGIFactory, 10);
 
 	pDXGIDevice->Release();
 	pDXGIDevice = nullptr;
 	pDXGIAdapter->Release();
 	pDXGIAdapter = nullptr;
-	pIDXGIFactory->Release();
-	pIDXGIFactory = nullptr;
+	if (pIDXGIFactory) {
+		pIDXGIFactory->Release();
+		pIDXGIFactory = nullptr;
+	}
 }
 
 void c_directx::uninitialize() {
@@ -152,7 +171,7 @@ void c_directx::uninitialize() {
 }
 
 void c_directx::create_render_target() {
-	if (!g_interfaces->m_swap_chain->pDXGISwapChain || !m_device)
+	if (!g_interfaces->m_swap_chain || !g_interfaces->m_swap_chain->pDXGISwapChain || !m_device)
 		return;
 
 	m_swap_chain = g_interfaces->m_swap_chain->pDXGISwapChain;
@@ -199,6 +218,9 @@ void c_directx::update_dpi_scale() {
 
 void c_directx::start_frame(IDXGISwapChain* swap_chain)
 {
+	if (!swap_chain || !m_device || !m_device_context)
+		return;
+
 	m_swap_chain = swap_chain;
 
 	if (!m_render_target)
@@ -207,7 +229,7 @@ void c_directx::start_frame(IDXGISwapChain* swap_chain)
 	if (m_render_target)
 		m_device_context->OMSetRenderTargets(1, &m_render_target, nullptr);
 
-	if (!m_started)
+	if (!m_started && m_window)
 	{
 		m_swap_chain = swap_chain;
 
